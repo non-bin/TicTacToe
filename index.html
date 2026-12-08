@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TicTacToe</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: black;
+        min-height: 100vh;
+        display: flex;
+      }
+
+      .game-container {
+        /* text-align: center; */
+        padding: 2rem;
+      }
+
+      .game-board {
+        display: grid;
+        grid-template-columns: repeat(3, 100px);
+        grid-gap: 5px;
+        margin: 2rem auto;
+        padding: 10px;
+      }
+
+      .square {
+        width: 100px;
+        height: 100px;
+        background: rgba(255, 255, 255, 0.9);
+        border: none;
+        border-radius: 10px;
+        font-size: 2rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      #status,
+      #timer {
+        color: white;
+        font-size: 1.5rem;
+        margin: 1rem 0;
+        font-weight: 500;
+        width: 90vw;
+        overflow-wrap: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="game-container">
+      <div class="game-board">
+        <button class="square"></button>
+        <button class="square"></button>
+        <button class="square"></button>
+        <button class="square"></button>
+        <button class="square"></button>
+        <button class="square"></button>
+        <button class="square"></button>
+        <button class="square"></button>
+        <button class="square"></button>
+      </div>
+
+      <div id="timer">0:0</div>
+      <div id="status">Connecting</div>
+      <button class="btn" onclick="resetGame()">Reset Game</button>
+      <a href="https://github.com/non-bin/TicTacToe">Source Code</a>
+    </div>
+  </body>
+
+  <script>
+    const socket = new WebSocket('ws://localhost:666');
+    // const socket = new WebSocket('https://ttt.nbin.au');
+
+    function send(m) {
+      socket.send(m);
+      console.log('Sent message ', m);
+    }
+
+    function move(index) {
+      send(JSON.stringify({ message: 'move', move: index }));
+    }
+
+    const status = document.querySelector('#status');
+    const squares = document.querySelectorAll('.square');
+    squares.forEach((square, index) => {
+      square.addEventListener('click', () => move(index));
+    });
+
+    function setStatus(m) {
+      status.innerText = m;
+    }
+
+    function resetGame() {
+      send(JSON.stringify({ message: 'restart' }));
+    }
+
+    let deadline = 0;
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data);
+      if (message.message === 'yourMove') {
+        deadline = new Date(message.deadline);
+        for (let i = 0; i < squares.length; i++) {
+          squares[i].innerText = ['', 'X', 'O'][message.board[i]];
+        }
+      } else {
+        deadline = 0;
+      }
+
+      console.log('Message:', event.data);
+      setStatus(event.data);
+    });
+
+    socket.addEventListener('error', (event) => {
+      console.log('ERROR:', event);
+      setStatus('ERROR: ' + JSON.stringify(event));
+    });
+
+    socket.addEventListener('close', (event) => {
+      console.log('Connection closed');
+      setStatus('Connection closed');
+    });
+
+    socket.addEventListener('open', (event) => {
+      console.log('Connected', event);
+      setStatus('Connected');
+    });
+
+    const timer = document.querySelector('#timer');
+    setInterval(() => {
+      const remainingSeconds = (deadline - Date.now()) / 1000;
+      if (remainingSeconds >= 0) {
+        const seconds = Math.floor(remainingSeconds % 60);
+        const minutes = Math.floor(remainingSeconds / 60);
+        timer.innerText = `${minutes}:${seconds}`;
+      } else {
+        timer.innerText = '0:0';
+      }
+    }, 1000);
+  </script>
+</html>
